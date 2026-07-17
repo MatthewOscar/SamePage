@@ -5,6 +5,7 @@ import {
   FOOD_CHAIN_WORKSHEET,
   canonicalSerialize,
   generateSourceHash,
+  normalizeSourceText,
   parseWorksheetText,
   sha256,
   studentFacingContentHash,
@@ -20,7 +21,12 @@ describe("canonical hashes", () => {
     expect(await sha256("abc")).toBe(
       "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
     );
-    expect(await generateSourceHash(FOOD_CHAIN_SOURCE_TEXT)).toBe(
+    expect(await generateSourceHash({
+      sourceText: normalizeSourceText(FOOD_CHAIN_SOURCE_TEXT),
+      title: FOOD_CHAIN_WORKSHEET.title,
+      gradeLevel: FOOD_CHAIN_WORKSHEET.gradeLevel,
+      subject: FOOD_CHAIN_WORKSHEET.subject,
+    })).toBe(
       FOOD_CHAIN_WORKSHEET.sourceHash,
     );
   });
@@ -81,5 +87,20 @@ describe("deterministic fallback parsing", () => {
     expect(worksheet.gradeLevel).toBe(4);
     expect(worksheet.subject).toBe("Science");
     expect(worksheet.blocks[0].id).toMatch(/^worksheet-[a-f0-9]{12}-b001$/);
+  });
+
+  it("includes authoritative teacher metadata in the source identity", async () => {
+    const science = await parseWorksheetText(FOOD_CHAIN_SOURCE_TEXT, {
+      title: "Teacher title",
+      gradeLevel: 4,
+      subject: "Science",
+    });
+    const reading = await parseWorksheetText(FOOD_CHAIN_SOURCE_TEXT, {
+      title: "Teacher title",
+      gradeLevel: 3,
+      subject: "Reading",
+    });
+
+    expect(science.sourceHash).not.toBe(reading.sourceHash);
   });
 });

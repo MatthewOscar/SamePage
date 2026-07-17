@@ -105,12 +105,14 @@ export async function worksheetFromIngestWire(
   const sourceHash =
     metadataOverride.sourceHash ??
     (await generateSourceHash(
-      metadataOverride.sourceText ?? {
-        title,
-        gradeLevel,
-        subject,
-        blocks: wire.blocks,
-      },
+      metadataOverride.sourceText
+        ? {
+            sourceText: normalizeSourceText(metadataOverride.sourceText),
+            title,
+            gradeLevel,
+            subject,
+          }
+        : { title, gradeLevel, subject, blocks: wire.blocks },
     ));
   const worksheetId = `worksheet-${sourceHash.slice(0, 12)}`;
   const questionIdsByNumber = new Map<number, string>();
@@ -332,15 +334,27 @@ export async function parseWorksheetText(
 
   for (const draft of questionDrafts) {
     const parsed = splitMultipleChoice(draft.prompt);
-    blocks.push({
-      type: "question",
-      number: draft.rawNumber,
-      prompt: parsed.prompt,
-      responseType: parsed.responseType,
-      choices: parsed.choices,
-      starter: null,
-      skillTags: inferSkillTags(parsed.prompt),
-    });
+    if (parsed.responseType === "multiple_choice") {
+      blocks.push({
+        type: "question",
+        number: draft.rawNumber,
+        prompt: parsed.prompt,
+        responseType: "multiple_choice",
+        choices: parsed.choices ?? [],
+        starter: null,
+        skillTags: inferSkillTags(parsed.prompt),
+      });
+    } else {
+      blocks.push({
+        type: "question",
+        number: draft.rawNumber,
+        prompt: parsed.prompt,
+        responseType: "short_text",
+        choices: null,
+        starter: null,
+        skillTags: inferSkillTags(parsed.prompt),
+      });
+    }
   }
 
   const wire: IngestWireResult = { title, gradeLevel, subject, blocks };

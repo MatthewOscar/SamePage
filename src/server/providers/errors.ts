@@ -38,6 +38,13 @@ export function normalizeProviderError(error: unknown): ProviderError {
     );
   }
 
+  if (candidate?.status === 401 || candidate?.status === 403) {
+    return new ProviderError(
+      "not_configured",
+      "The live AI provider rejected its server credential.",
+    );
+  }
+
   if (candidate?.status && candidate.status >= 500) {
     return new ProviderError("unavailable", "The AI provider is temporarily unavailable.");
   }
@@ -46,5 +53,8 @@ export function normalizeProviderError(error: unknown): ProviderError {
     return new ProviderError("timeout", "The AI provider did not respond in time.");
   }
 
-  return new ProviderError("invalid_response", message);
+  return new ProviderError(
+    "invalid_response",
+    "The AI provider returned an invalid structured response.",
+  );
 }

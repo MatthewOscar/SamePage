@@ -120,7 +120,7 @@ Animals cannot make their own food. They are consumers. A grasshopper that eats 
 Decomposers such as fungi and bacteria break down dead plants and animals. They return nutrients to the soil, where plants can use them again. Every link matters. If one population changes, other parts of the food chain can change too.
 
 Directions:
-Read the passage. Answer all ten questions. Use complete sentences when a question asks you to explain.
+Read the passage. Answer each question. Use complete sentences when a question asks you to explain.
 
 Questions:
 1. What does a food chain show?
@@ -201,7 +201,7 @@ export const FOOD_CHAIN_WORKSHEET: Worksheet = {
   gradeLevel: 4,
   subject: "Science",
   revision: 1,
-  sourceHash: "2ea8a12cd44e4d45d4c3b885a55ba7ed5a08a04226712264c8ca64897406b69f",
+  sourceHash: "1a44775bec936130f7c8cea914def04ae3ab41ad49548c3da1780a2d65207f3d",
   blocks: [
     {
       id: "worksheet-food-chains-heading",
@@ -228,7 +228,7 @@ export const FOOD_CHAIN_WORKSHEET: Worksheet = {
       id: "worksheet-food-chains-directions",
       type: "directions",
       skillTags: ["task-directions"],
-      text: "Read the passage. Answer all ten questions. Use complete sentences when a question asks you to explain.",
+      text: "Read the passage. Answer each question. Use complete sentences when a question asks you to explain.",
       steps: [],
     },
     ...questionBlocks,

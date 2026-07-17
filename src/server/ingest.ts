@@ -8,6 +8,7 @@ import type { IngestRequest } from "@/server/api-schemas";
 import { strictJsonSchema } from "@/server/json-schema";
 import { buildIngestPrompt, INGEST_SYSTEM_PROMPT } from "@/server/prompts";
 import { createStructuredProvider, type StructuredResponse } from "@/server/providers";
+import { ProviderError } from "@/server/providers";
 
 export interface IngestServiceResult {
   worksheet: Worksheet;
@@ -31,6 +32,56 @@ function deterministicProvenance(startedAt: number): ProviderProvenance {
   };
 }
 
+function coverageTokens(value: string) {
+  return value.toLowerCase().match(/[a-z0-9]+(?:'[a-z0-9]+)?/g) ?? [];
+}
+
+function wireCoverageText(wire: IngestWireResult) {
+  const pieces = [wire.title, `Grade ${wire.gradeLevel}`, `Subject ${wire.subject}`];
+  let questionsStarted = false;
+  for (const block of wire.blocks) {
+    switch (block.type) {
+      case "heading":
+        if (block.text !== wire.title) pieces.push(block.text);
+        break;
+      case "passage":
+        pieces.push("Passage", block.title ?? "", block.text);
+        break;
+      case "directions":
+        pieces.push("Directions", block.text, block.steps.join(" "));
+        break;
+      case "question":
+        if (!questionsStarted) {
+          pieces.push("Questions");
+          questionsStarted = true;
+        }
+        pieces.push(
+          `${block.number ?? ""}`,
+          block.prompt,
+          (block.choices ?? []).map((choice, index) => `${String.fromCharCode(65 + index)} ${choice}`).join(" "),
+          block.starter ?? "",
+        );
+        break;
+      case "word_bank":
+        pieces.push("Word Bank", block.title, block.words.join(" "));
+        break;
+    }
+  }
+  return pieces.join(" ");
+}
+
+function hasOrderedSourceCoverage(sourceText: string, wire: IngestWireResult) {
+  const source = coverageTokens(sourceText);
+  const candidate = coverageTokens(wireCoverageText(wire));
+  let cursor = 0;
+  for (const token of source) {
+    while (cursor < candidate.length && candidate[cursor] !== token) cursor += 1;
+    if (cursor >= candidate.length) return false;
+    cursor += 1;
+  }
+  return true;
+}
+
 export async function ingestWorksheet(
   input: IngestRequest,
   options: { allowDeterministic: boolean },
@@ -49,6 +100,9 @@ export async function ingestWorksheet(
         maxOutputTokens: 3_000,
       });
       const wire = IngestWireSchema.parse(response.data);
+      if (!hasOrderedSourceCoverage(input.sourceText, wire)) {
+        throw new ProviderError("invalid_response", "The provider omitted or reordered source worksheet text.");
+      }
       const worksheet = await worksheetFromIngestWire(wire, {
         title: input.title,
         gradeLevel: input.gradeLevel,

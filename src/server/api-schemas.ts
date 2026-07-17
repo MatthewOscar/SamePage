@@ -14,7 +14,12 @@ export const IngestRequestSchema = z
 export const GenerateRequestSchema = z
   .object({
     worksheet: WorksheetSchema,
-    students: z.array(ProviderStudentProfileSchema).min(1).max(6),
+    students: z.array(ProviderStudentProfileSchema).min(1).max(6).superRefine((students, context) => {
+      const ids = students.map(({ id }) => id);
+      if (new Set(ids).size !== ids.length) {
+        context.addIssue({ code: "custom", message: "selected student IDs must be unique" });
+      }
+    }),
     mode: z.enum(["live", "recorded_fixture"]),
     workflowToken: z.string().max(2_000).nullable(),
   })

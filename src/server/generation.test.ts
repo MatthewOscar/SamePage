@@ -10,7 +10,7 @@ import { generateAdaptations, type GenerationEvent } from "./generation";
 describe("deterministic demo generation", () => {
   it("creates reviewable results for the six demo profiles", async () => {
     const students: ProviderStudentProfile[] = DEMO_STUDENTS.map(
-      ({ id, gradeLevel, accommodations }) => ({ id, gradeLevel, accommodations }),
+      ({ id, gradeLevel, accommodations }) => ({ id, gradeLevel, accommodations: accommodations.filter(({ enabled }) => enabled) }),
     );
     const events: GenerationEvent[] = [];
     const results = await generateAdaptations({
@@ -30,7 +30,7 @@ describe("deterministic demo generation", () => {
     const profile: ProviderStudentProfile = {
       id: alex.id,
       gradeLevel: alex.gradeLevel,
-      accommodations: alex.accommodations,
+      accommodations: alex.accommodations.filter(({ enabled }) => enabled),
     };
     const results = await generateAdaptations({
       worksheet: FOOD_CHAIN_WORKSHEET,
@@ -44,5 +44,22 @@ describe("deterministic demo generation", () => {
     );
     expect(results.get(alex.id)?.changes).toHaveLength(1);
     expect(results.get(alex.id)?.changes[0].kind).toBe("restyle");
+  });
+
+  it("rejects the recorded fixture when the worksheet identity changes", async () => {
+    const alex = DEMO_STUDENTS[0];
+    const worksheet = structuredClone(FOOD_CHAIN_WORKSHEET);
+    worksheet.sourceHash = "a".repeat(64);
+
+    await expect(generateAdaptations({
+      worksheet,
+      students: [{
+        id: alex.id,
+        gradeLevel: alex.gradeLevel,
+        accommodations: alex.accommodations.filter(({ enabled }) => enabled),
+      }],
+      mode: "recorded_fixture",
+      emit: () => undefined,
+    })).rejects.toThrow(/canonical demo/i);
   });
 });

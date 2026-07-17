@@ -240,6 +240,17 @@ export function validatePatchPlan(
             }),
           );
         }
+        if (target && target.type !== "word_bank") {
+          const currentText = target.type === "question" ? target.prompt : target.text;
+          if (currentText === operation.text.trim()) {
+            issues.push(
+              issue("no_effect_patch", "A replacement must change the target text.", {
+                accommodationId: operation.accommodationId,
+                blockId: operation.blockId,
+              }),
+            );
+          }
+        }
         break;
       case "set_steps":
         if (target?.type !== "directions") {
@@ -264,6 +275,17 @@ export function validatePatchPlan(
                 blockId: operation.blockId,
               },
             ),
+          );
+        }
+        if (
+          target?.type === "directions" &&
+          JSON.stringify(target.steps) === JSON.stringify(operation.steps.map((step) => step.trim()))
+        ) {
+          issues.push(
+            issue("no_effect_patch", "Chunked steps must change the directions block.", {
+              accommodationId: operation.accommodationId,
+              blockId: operation.blockId,
+            }),
           );
         }
         break;
@@ -297,6 +319,14 @@ export function validatePatchPlan(
         if (!operation.starter.trim()) {
           issues.push(
             issue("empty_starter", "Sentence starters cannot be empty.", {
+              accommodationId: operation.accommodationId,
+              blockId: operation.blockId,
+            }),
+          );
+        }
+        if (target?.type === "question" && target.starter === operation.starter.trim()) {
+          issues.push(
+            issue("no_effect_patch", "A sentence starter must change the question.", {
               accommodationId: operation.accommodationId,
               blockId: operation.blockId,
             }),
@@ -550,6 +580,32 @@ export function validateReducedItems(
       ),
     ];
   }
+  if (adaptedCount !== sourceCount) {
+    const numberWords = [
+      "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+      "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty",
+    ];
+    const sourceCountLabels = [String(sourceCount), numberWords[sourceCount]].filter(Boolean);
+    const directions = adapted.worksheet.blocks
+      .filter((block) => block.type === "directions")
+      .map((block) => `${block.text} ${block.steps.join(" ")}`)
+      .join(" ")
+      .toLowerCase();
+    const staleCount = sourceCountLabels.some((label) => {
+      const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return new RegExp(`\\b(?:all\\s+)?${escaped}\\s+(?:questions?|items?)\\b`, "i").test(directions) ||
+        new RegExp(`\\b(?:questions?|items?)\\s+(?:1\\s*(?:-|to|through)\\s*)?${escaped}\\b`, "i").test(directions);
+    });
+    if (staleCount) {
+      return [
+        issue(
+          "stale_reduced_directions",
+          "Directions still reference the source question count after items were reduced.",
+          { accommodationId: "reduced_items" },
+        ),
+      ];
+    }
+  }
   return [];
 }
 
@@ -755,6 +811,18 @@ export async function validateAdaptation(
         issue(
           "change_for_disabled_accommodation",
           `Change ${change.id} is attributed to a disabled accommodation.`,
+          { accommodationId: change.accommodationId, blockId: change.blockId },
+        ),
+      );
+    }
+    if (
+      CONTENT_CHANGE_KINDS.has(change.kind) &&
+      JSON.stringify(change.before) === JSON.stringify(change.after)
+    ) {
+      issues.push(
+        issue(
+          "no_effect_change",
+          `Change ${change.id} records identical before and after values.`,
           { accommodationId: change.accommodationId, blockId: change.blockId },
         ),
       );

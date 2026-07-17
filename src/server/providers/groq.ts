@@ -10,7 +10,7 @@ export class GroqProvider implements StructuredProvider {
   constructor(apiKey = process.env.GROQ_API_KEY, model = process.env.GROQ_MODEL) {
     if (!apiKey) throw new ProviderError("not_configured", "GROQ_API_KEY is not configured.");
     this.model = model || "openai/gpt-oss-120b";
-    this.client = new Groq({ apiKey });
+    this.client = new Groq({ apiKey, timeout: 20_000, maxRetries: 0 });
   }
 
   async complete<T>(request: StructuredRequest): Promise<StructuredResponse<T>> {

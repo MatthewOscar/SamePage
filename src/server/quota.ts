@@ -15,6 +15,13 @@ export interface QuotaDecision {
   workflowToken: string | null;
   setCookie: string | null;
   reason: string | null;
+  reservationKey?: string | null;
+}
+
+export interface LiveLimitDecision {
+  allowed: boolean;
+  reason: string | null;
+  setCookie: string | null;
 }
 
 function secret() {
@@ -122,7 +129,8 @@ export async function reserveCustomWorkflow(request: NextRequest): Promise<Quota
 
   const identity = digestIdentity(`${requestIp(request)}:${browser.id}`, signingSecret);
   const day = new Date().toISOString().slice(0, 10);
-  const result = await redis.set(`samepage:custom:${day}:${identity}`, "1", { nx: true, ex: DAY_SECONDS });
+  const reservationKey = `samepage:custom:${day}:${identity}`;
+  const result = await redis.set(reservationKey, "1", { nx: true, ex: DAY_SECONDS });
 
   if (result !== "OK") {
     return {
@@ -138,5 +146,86 @@ export async function reserveCustomWorkflow(request: NextRequest): Promise<Quota
     workflowToken: signWorkflow({ id: randomUUID(), expiresAt: Date.now() + DAY_SECONDS * 1_000 }, signingSecret),
     setCookie: browser.setCookie,
     reason: null,
+    reservationKey,
   };
+}
+
+/** Releases only an uncommitted custom-workflow reservation after ingest fails. */
+export async function rollbackCustomWorkflow(reservationKey: string | null) {
+  if (!reservationKey) return;
+  const redis = redisClient();
+  if (!redis) return;
+  try {
+    await redis.del(reservationKey);
+  } catch {
+    // A failed rollback stays fail-closed; never expose Redis details to clients.
+  }
+}
+
+function positiveInteger(value: string | undefined, fallback: number) {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+/** Distributed burst and global ceilings for requests that can spend provider tokens. */
+export async function reserveLiveProviderRequest(
+  request: NextRequest,
+): Promise<LiveLimitDecision> {
+  if (process.env.LIVE_AI_ENABLED === "false") {
+    return { allowed: false, reason: "Live AI generation is paused by the deployment owner.", setCookie: null };
+  }
+  const signingSecret = secret();
+  if (!signingSecret) {
+    return { allowed: false, reason: "Live usage protection is not configured.", setCookie: null };
+  }
+  const browser = browserIdentity(request);
+  const redis = redisClient();
+  if (!redis) {
+    if (process.env.NODE_ENV !== "production") {
+      return { allowed: true, reason: null, setCookie: browser.setCookie };
+    }
+    return {
+      allowed: false,
+      reason: "Live usage protection is temporarily unavailable.",
+      setCookie: browser.setCookie,
+    };
+  }
+
+  const burstSeconds = positiveInteger(process.env.LIVE_BURST_WINDOW_SECONDS, 60);
+  const dailyLimit = positiveInteger(process.env.LIVE_GLOBAL_DAILY_LIMIT, 200);
+  const identity = digestIdentity(`${requestIp(request)}:${browser.id}`, signingSecret);
+  const burstWindow = Math.floor(Date.now() / (burstSeconds * 1_000));
+  const day = new Date().toISOString().slice(0, 10);
+  try {
+    const burst = await redis.set(
+      `samepage:live:burst:${burstWindow}:${identity}`,
+      "1",
+      { nx: true, ex: burstSeconds + 5 },
+    );
+    if (burst !== "OK") {
+      return {
+        allowed: false,
+        reason: "Please wait a moment before starting another live generation.",
+        setCookie: browser.setCookie,
+      };
+    }
+
+    const globalKey = `samepage:live:global:${day}`;
+    const total = await redis.incr(globalKey);
+    if (total === 1) await redis.expire(globalKey, DAY_SECONDS);
+    if (total > dailyLimit) {
+      return {
+        allowed: false,
+        reason: "Today’s public live-generation ceiling has been reached.",
+        setCookie: browser.setCookie,
+      };
+    }
+    return { allowed: true, reason: null, setCookie: browser.setCookie };
+  } catch {
+    return {
+      allowed: false,
+      reason: "Live usage protection is temporarily unavailable.",
+      setCookie: browser.setCookie,
+    };
+  }
 }

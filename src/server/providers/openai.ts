@@ -10,7 +10,7 @@ export class OpenAIProvider implements StructuredProvider {
   constructor(apiKey = process.env.OPENAI_API_KEY, model = process.env.OPENAI_MODEL) {
     if (!apiKey) throw new ProviderError("not_configured", "OPENAI_API_KEY is not configured.");
     this.model = model || "gpt-5.6";
-    this.client = new OpenAI({ apiKey });
+    this.client = new OpenAI({ apiKey, timeout: 20_000, maxRetries: 0 });
   }
 
   async complete<T>(request: StructuredRequest): Promise<StructuredResponse<T>> {

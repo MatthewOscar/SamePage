@@ -4,7 +4,7 @@ const MAX_EXTRACTED_CHARACTERS = 20_000;
 
 export class PdfExtractionError extends Error {
   constructor(
-    public readonly code: "too_large" | "too_many_pages" | "encrypted" | "image_only" | "invalid",
+    public readonly code: "too_large" | "too_many_pages" | "too_much_text" | "encrypted" | "image_only" | "invalid",
     message: string,
   ) {
     super(message);
@@ -31,19 +31,30 @@ export async function extractTextFromPdf(file: File): Promise<string> {
     for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
       const page = await document.getPage(pageNumber);
       const content = await page.getTextContent();
-      const text = content.items
-        .flatMap((item) => ("str" in item && typeof item.str === "string" ? [item.str] : []))
-        .join(" ")
-        .replace(/\s+/g, " ")
+      let text = "";
+      for (const item of content.items) {
+        if (!("str" in item) || typeof item.str !== "string") continue;
+        text += item.str;
+        text += "hasEOL" in item && item.hasEOL ? "\n" : " ";
+      }
+      text = text
+        .replace(/[\t ]+/g, " ")
+        .replace(/ *\n */g, "\n")
         .trim();
       if (text) pages.push(text);
     }
 
-    const result = pages.join("\n\n").slice(0, MAX_EXTRACTED_CHARACTERS).trim();
+    const result = pages.join("\n\n").trim();
     if (!result) {
       throw new PdfExtractionError(
         "image_only",
         "This PDF does not contain selectable text. Scanned PDFs and OCR are not supported.",
+      );
+    }
+    if (result.length > MAX_EXTRACTED_CHARACTERS) {
+      throw new PdfExtractionError(
+        "too_much_text",
+        "This PDF contains more than 20,000 characters. Shorten it or paste a smaller worksheet.",
       );
     }
     return result;

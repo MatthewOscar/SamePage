@@ -1,5 +1,6 @@
 import {
   Document,
+  Font,
   Page,
   StyleSheet,
   Text,
@@ -12,10 +13,25 @@ import type {
   PrintableWorksheet,
 } from "@/pdf/print-model";
 
+const pdfRegularUrl = new URL("../../node_modules/pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf", import.meta.url);
+const pdfBoldUrl = new URL("../../node_modules/pdfjs-dist/standard_fonts/LiberationSans-Bold.ttf", import.meta.url);
+
+function fontSource(url: URL) {
+  return url.protocol === "file:" ? decodeURIComponent(url.pathname) : url.toString();
+}
+
+Font.register({
+  family: "SamePage PDF",
+  fonts: [
+    { src: fontSource(pdfRegularUrl), fontWeight: 400 },
+    { src: fontSource(pdfBoldUrl), fontWeight: 700 },
+  ],
+});
+
 const styles = StyleSheet.create({
   page: {
     color: "#14213d",
-    fontFamily: "Helvetica",
+    fontFamily: "SamePage PDF",
   },
   header: {
     borderBottomColor: "#9ca8ad",
@@ -24,27 +40,32 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   studentName: {
-    fontFamily: "Helvetica-Bold",
+    fontFamily: "SamePage PDF",
+    fontWeight: 700,
     marginBottom: 4,
   },
   worksheetTitle: {
-    fontFamily: "Helvetica-Bold",
+    fontFamily: "SamePage PDF",
+    fontWeight: 700,
     fontSize: 18,
   },
   block: {
     marginBottom: 12,
   },
   heading: {
-    fontFamily: "Helvetica-Bold",
+    fontFamily: "SamePage PDF",
+    fontWeight: 700,
     marginBottom: 4,
     marginTop: 2,
   },
   passageTitle: {
-    fontFamily: "Helvetica-Bold",
+    fontFamily: "SamePage PDF",
+    fontWeight: 700,
     marginBottom: 4,
   },
   directionsLabel: {
-    fontFamily: "Helvetica-Bold",
+    fontFamily: "SamePage PDF",
+    fontWeight: 700,
     marginBottom: 3,
   },
   step: {
@@ -52,7 +73,8 @@ const styles = StyleSheet.create({
     marginBottom: 3,
   },
   stepNumber: {
-    fontFamily: "Helvetica-Bold",
+    fontFamily: "SamePage PDF",
+    fontWeight: 700,
     width: 24,
   },
   stepText: {
@@ -62,7 +84,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
   },
   questionNumber: {
-    fontFamily: "Helvetica-Bold",
+    fontFamily: "SamePage PDF",
+    fontWeight: 700,
     width: 28,
   },
   questionBody: {
@@ -92,7 +115,8 @@ const styles = StyleSheet.create({
     padding: 7,
   },
   starterLabel: {
-    fontFamily: "Helvetica-Bold",
+    fontFamily: "SamePage PDF",
+    fontWeight: 700,
   },
   answerLine: {
     borderBottomColor: "#77848b",
@@ -105,7 +129,8 @@ const styles = StyleSheet.create({
     padding: 9,
   },
   wordBankTitle: {
-    fontFamily: "Helvetica-Bold",
+    fontFamily: "SamePage PDF",
+    fontWeight: 700,
     marginBottom: 5,
   },
 });
@@ -153,10 +178,10 @@ function PrintableBlockView({
       return (
         <View style={styles.block}>
           <Text style={styles.directionsLabel}>Directions</Text>
-          <Text>{block.text}</Text>
+          {block.steps.length === 0 ? <Text>{block.text}</Text> : null}
           {block.steps.map((step, index) => (
             <View key={`${index}-${step}`} style={styles.step} wrap={false}>
-              <Text style={styles.stepNumber}>{index + 1}.</Text>
+              <View style={styles.checkbox} />
               <Text style={styles.stepText}>{step}</Text>
             </View>
           ))}
@@ -164,7 +189,7 @@ function PrintableBlockView({
       );
     case "question":
       return (
-        <View style={[styles.block, styles.questionRow]} wrap={false}>
+        <View style={[styles.block, styles.questionRow]}>
           <Text style={styles.questionNumber}>{block.number}.</Text>
           <View style={styles.questionBody}>
             <Text>{block.prompt}</Text>
@@ -256,7 +281,7 @@ export function WorksheetPdfDocument({
   items: PrintableWorksheet[];
 }) {
   return (
-    <Document>
+    <Document creator="SamePage" producer="SamePage">
       {items.flatMap((item, itemIndex) =>
         item.pages.map((_, pageIndex) => (
           <WorksheetPage

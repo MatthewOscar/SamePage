@@ -1,19 +1,10 @@
 import type { Metadata } from "next";
-import { Atkinson_Hyperlegible, Source_Serif_4 } from "next/font/google";
+import "@fontsource/atkinson-hyperlegible/latin-400.css";
+import "@fontsource/atkinson-hyperlegible/latin-700.css";
+import "@fontsource/source-serif-4/latin-400.css";
+import "@fontsource/source-serif-4/latin-600.css";
 import "./globals.css";
-
-const atkinson = Atkinson_Hyperlegible({
-  subsets: ["latin"],
-  weight: ["400", "700"],
-  variable: "--font-ui",
-  display: "swap",
-});
-
-const sourceSerif = Source_Serif_4({
-  subsets: ["latin"],
-  variable: "--font-document",
-  display: "swap",
-});
+import { SamePageStoreProvider } from "@/store/samepage-store";
 
 export const metadata: Metadata = {
   title: "SamePage — Same lesson, every kid.",
@@ -23,7 +14,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className={`${atkinson.variable} ${sourceSerif.variable}`}>{children}</body>
+      <body><SamePageStoreProvider>{children}</SamePageStoreProvider></body>
     </html>
   );
 }

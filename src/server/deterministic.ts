@@ -138,19 +138,23 @@ export function buildDeterministicPatchPlan(
   if (enabled(student, "simplified_language")) {
     for (const block of worksheet.blocks) {
       if (block.type === "passage" || block.type === "directions") {
+        const simplified = simplifyText(block.text);
+        if (simplified === block.text) continue;
         operations.push({
           op: "replace_text",
           accommodationId: "simplified_language",
           blockId: block.id,
-          text: simplifyText(block.text),
+          text: simplified,
           rationale: "Uses shorter sentences and familiar words.",
         });
       } else if (block.type === "question" && keptQuestionIds.has(block.id)) {
+        const simplified = simplifyText(block.prompt);
+        if (simplified === block.prompt) continue;
         operations.push({
           op: "replace_text",
           accommodationId: "simplified_language",
           blockId: block.id,
-          text: simplifyText(block.prompt),
+          text: simplified,
           rationale: "Makes the question easier to read.",
         });
       }
@@ -190,11 +194,13 @@ export function buildDeterministicPatchPlan(
     for (const question of questions.filter(
       (item) => item.responseType === "short_text" && keptQuestionIds.has(item.id),
     )) {
+      const starter = starterFor(question);
+      if (starter === question.starter) continue;
       operations.push({
         op: "set_starter",
         accommodationId: "sentence_starters",
         blockId: question.id,
-        starter: starterFor(question),
+        starter,
         rationale: "Gives a clear way to begin the response.",
       });
     }

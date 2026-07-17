@@ -14,8 +14,11 @@ export function jsonNoStore(body: unknown, init?: ResponseInit) {
 export function assertSameOrigin(request: Request) {
   const origin = request.headers.get("origin");
   if (!origin) return;
-  const requestUrl = new URL(request.url);
-  if (new URL(origin).host !== requestUrl.host) {
+  const requestHost =
+    request.headers.get("x-forwarded-host") ??
+    request.headers.get("host") ??
+    new URL(request.url).host;
+  if (new URL(origin).host !== requestHost) {
     throw new Error("Cross-origin requests are not allowed.");
   }
 }

@@ -9,8 +9,10 @@ import {
   type ValidationIssue,
   type Worksheet,
 } from "@/domain";
+import { RECORDED_GPT56_METADATA } from "@/domain/recorded-gpt56-plans";
 import { requestBatchPlans } from "@/server/adaptation-provider";
 import { buildDeterministicPatchPlan } from "@/server/deterministic";
+import { assertRecordedFixtureInput, getRecordedFixturePlan } from "@/server/recorded-fixture";
 import {
   createStructuredProvider,
   normalizeProviderError,
@@ -64,9 +66,11 @@ function provenanceFromResponse(
 function localProvenance(mode: "deterministic" | "recorded_fixture"): ProviderProvenance {
   return {
     provider: mode,
-    model: mode === "recorded_fixture" ? "SamePage canonical fixture v1" : "SamePage demo engine v1",
+    model: mode === "recorded_fixture" ? RECORDED_GPT56_METADATA.model : "SamePage demo engine v1",
     requestId: null,
-    generatedAt: new Date().toISOString(),
+    generatedAt: mode === "recorded_fixture"
+      ? RECORDED_GPT56_METADATA.recordedAt
+      : new Date().toISOString(),
     latencyMs: 0,
   };
 }
@@ -75,29 +79,51 @@ async function wait(milliseconds: number) {
   await new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
 }
 
+async function withinDeadline<T>(promise: Promise<T>, deadlineAt: number): Promise<T> {
+  const remaining = deadlineAt - Date.now();
+  if (remaining <= 0) throw new ProviderError("timeout", "The generation deadline was reached.");
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timeout = setTimeout(
+          () => reject(new ProviderError("timeout", "The generation deadline was reached.")),
+          remaining,
+        );
+      }),
+    ]);
+  } finally {
+    if (timeout) clearTimeout(timeout);
+  }
+}
+
 async function requestWithOneTransportRetry(input: {
   worksheet: Worksheet;
   students: ProviderStudentProfile[];
   feedback?: Record<string, ValidationIssue[]>;
   provider: StructuredProvider;
+  deadlineAt: number;
 }) {
   try {
-    return await requestBatchPlans({
+    return await withinDeadline(requestBatchPlans({
       worksheet: input.worksheet,
       students: input.students,
       validatorFeedback: input.feedback,
       provider: input.provider,
-    });
+    }), input.deadlineAt);
   } catch (error) {
     const normalized = normalizeProviderError(error);
     if (!new Set(["rate_limited", "unavailable", "timeout"]).has(normalized.code)) throw normalized;
-    await wait(Math.min(normalized.retryAfterMs ?? 650, 5_000));
-    return requestBatchPlans({
+    const delay = Math.min(normalized.retryAfterMs ?? 650, 5_000);
+    if (Date.now() + delay + 1_000 >= input.deadlineAt) throw normalized;
+    await wait(delay);
+    return withinDeadline(requestBatchPlans({
       worksheet: input.worksheet,
       students: input.students,
       validatorFeedback: input.feedback,
       provider: input.provider,
-    });
+    }), input.deadlineAt);
   }
 }
 
@@ -119,10 +145,25 @@ export async function generateAdaptations(input: {
   students: ProviderStudentProfile[];
   mode: "live" | "recorded_fixture";
   emit: EmitGenerationEvent;
+  onAcceptedPlan?: (plan: PatchPlan) => void;
 }): Promise<Map<string, AdaptedWorksheet>> {
+  const deadlineAt = Date.now() + 52_000;
   const completed = new Map<string, AdaptedWorksheet>();
+  const provider = input.mode === "live" ? createStructuredProvider() : null;
+  if (input.mode === "live" && !provider) {
+    throw new ProviderError("not_configured", "The live AI provider is not configured.");
+  }
   const layoutOnly = input.students.filter(isEnlargedOnly);
   const contentProfiles = input.students.filter((student) => !isEnlargedOnly(student));
+  if (input.mode === "recorded_fixture") {
+    input.students.forEach((profile) => assertRecordedFixtureInput(input.worksheet, profile));
+  }
+  const recordedPlans = input.mode === "recorded_fixture"
+    ? new Map((await Promise.all(contentProfiles.map(async (profile) => [
+        profile.id,
+        await getRecordedFixturePlan(input.worksheet, profile),
+      ] as const))))
+    : null;
 
   for (const profile of layoutOnly) {
     input.emit({ type: "status", studentId: profile.id, status: "validating", message: "Checking exact text match" });
@@ -136,11 +177,13 @@ export async function generateAdaptations(input: {
 
   if (contentProfiles.length === 0) return completed;
 
-  const provider = input.mode === "live" ? createStructuredProvider() : null;
   if (!provider) {
     for (const profile of contentProfiles) {
       input.emit({ type: "status", studentId: profile.id, status: "generating", message: "Applying the transparent demo engine" });
-      const plan = buildDeterministicPatchPlan(input.worksheet, profile);
+      const plan = input.mode === "recorded_fixture"
+        ? recordedPlans?.get(profile.id)
+        : buildDeterministicPatchPlan(input.worksheet, profile);
+      if (!plan) throw new Error("Recorded fixture plan is missing.");
       input.emit({ type: "status", studentId: profile.id, status: "validating", message: "Running classroom checks" });
       const result = await applyPlan({
         worksheet: input.worksheet,
@@ -181,6 +224,7 @@ export async function generateAdaptations(input: {
       students: remaining,
       feedback,
       provider,
+      deadlineAt,
     });
     const provenance = provenanceFromResponse(batch.response, Date.now() - startedAt);
     const plans = new Map(batch.wire.plans.map((plan) => [plan.studentId, plan]));
@@ -219,6 +263,7 @@ export async function generateAdaptations(input: {
           nextFeedback[profile.id] = result.issues.filter((item) => item.severity === "error");
           continue;
         }
+        input.onAcceptedPlan?.(structuredClone(plan));
         completed.set(profile.id, result);
         input.emit({ type: "result", studentId: profile.id, result });
         input.emit({ type: "status", studentId: profile.id, status: "ready", message: "Ready for teacher review" });
@@ -263,5 +308,13 @@ export async function generateAdaptations(input: {
 
 export function isProviderAvailabilityError(error: unknown) {
   const normalized = error instanceof ProviderError ? error : normalizeProviderError(error);
-  return new Set(["rate_limited", "unavailable", "timeout", "not_configured"]).has(normalized.code);
+  return new Set([
+    "rate_limited",
+    "unavailable",
+    "timeout",
+    "not_configured",
+    "incomplete",
+    "refusal",
+    "invalid_response",
+  ]).has(normalized.code);
 }

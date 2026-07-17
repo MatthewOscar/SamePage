@@ -9,16 +9,20 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "smoke:codex": "tsx scripts/codex-smoke.ts",
+    "record:codex": "tsx scripts/codex-record.ts",
     "check": "npm run lint && npm run typecheck && npm run test && npm run build"
   },
   "dependencies": {
+    "@fontsource/atkinson-hyperlegible": "^5.2.8",
+    "@fontsource/source-serif-4": "^5.2.9",
     "@react-pdf/renderer": "^4.3.1",
     "@upstash/redis": "^1.35.7",
     "clsx": "^2.1.1",

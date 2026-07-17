@@ -2,11 +2,12 @@ import { z } from "zod";
 
 import { ACCOMMODATION_IDS, type JsonValue } from "./types";
 
-const IdSchema = z.string().trim().min(1).max(160);
-const NonEmptyTextSchema = z.string().trim().min(1);
-const NullableTextSchema = z.string().trim().min(1).nullable();
+const IdSchema = z.string().min(1).max(160).refine((value) => value.trim() === value, "IDs cannot have surrounding whitespace");
+const NonEmptyTextSchema = z.string().min(1).refine((value) => value.trim().length > 0, "Text cannot be blank");
+const NullableTextSchema = NonEmptyTextSchema.nullable();
+const RationaleSchema = NonEmptyTextSchema.max(240);
 const GradeLevelSchema = z.number().int().min(1).max(12);
-const SkillTagsSchema = z.array(z.string().trim().min(1).max(80)).max(12);
+const SkillTagsSchema = z.array(z.string().min(1).max(80).refine((value) => value.trim() === value, "Skill tags cannot have surrounding whitespace")).max(12);
 
 export const AccommodationIdSchema = z.enum(ACCOMMODATION_IDS);
 
@@ -103,6 +104,19 @@ export const AccommodationListSchema = z
   .length(ACCOMMODATION_IDS.length)
   .superRefine(requireAllAccommodationIds);
 
+const EnabledAccommodationListSchema = z
+  .array(AccommodationSchema)
+  .max(ACCOMMODATION_IDS.length)
+  .superRefine((values, context) => {
+    const ids = values.map(({ id }) => id);
+    if (new Set(ids).size !== ids.length) {
+      context.addIssue({ code: "custom", message: "provider accommodations must have unique IDs" });
+    }
+    if (values.some(({ enabled }) => !enabled)) {
+      context.addIssue({ code: "custom", message: "provider accommodations must include enabled supports only" });
+    }
+  });
+
 export const StudentProfileSchema = z
   .object({
     id: IdSchema,
@@ -117,7 +131,7 @@ export const ProviderStudentProfileSchema = z
   .object({
     id: IdSchema,
     gradeLevel: GradeLevelSchema,
-    accommodations: AccommodationListSchema,
+    accommodations: EnabledAccommodationListSchema,
   })
   .strict();
 
@@ -217,7 +231,7 @@ export const ReplaceTextOperationSchema = z
     accommodationId: z.literal("simplified_language"),
     blockId: IdSchema,
     text: NonEmptyTextSchema,
-    rationale: NullableTextSchema,
+    rationale: RationaleSchema,
   })
   .strict();
 
@@ -227,7 +241,7 @@ export const SetStepsOperationSchema = z
     accommodationId: z.literal("chunked_directions"),
     blockId: IdSchema,
     steps: z.array(NonEmptyTextSchema).min(2).max(30),
-    rationale: NullableTextSchema,
+    rationale: RationaleSchema,
   })
   .strict();
 
@@ -236,7 +250,7 @@ export const RemoveQuestionOperationSchema = z
     op: z.literal("remove_question"),
     accommodationId: z.literal("reduced_items"),
     blockId: IdSchema,
-    rationale: NullableTextSchema,
+    rationale: RationaleSchema,
   })
   .strict();
 
@@ -246,7 +260,7 @@ export const SetStarterOperationSchema = z
     accommodationId: z.literal("sentence_starters"),
     blockId: IdSchema,
     starter: NonEmptyTextSchema.max(300),
-    rationale: NullableTextSchema,
+    rationale: RationaleSchema,
   })
   .strict();
 
@@ -258,7 +272,7 @@ export const InsertWordBankOperationSchema = z
     title: NonEmptyTextSchema.max(120),
     words: z.array(NonEmptyTextSchema.max(120)).min(3).max(6),
     questionIds: z.array(IdSchema).min(1).max(100),
-    rationale: NullableTextSchema,
+    rationale: RationaleSchema,
   })
   .strict();
 
@@ -410,17 +424,34 @@ const IngestDirectionsWireSchema = z
   })
   .strict();
 
-const IngestQuestionWireSchema = z
+const IngestShortTextQuestionWireSchema = z
   .object({
     type: z.literal("question"),
     number: z.number().int().positive().nullable(),
     prompt: NonEmptyTextSchema,
-    responseType: z.enum(["short_text", "multiple_choice"]),
-    choices: z.array(NonEmptyTextSchema).min(2).max(8).nullable(),
+    responseType: z.literal("short_text"),
+    choices: z.null(),
     starter: NullableTextSchema,
     skillTags: SkillTagsSchema,
   })
   .strict();
+
+const IngestMultipleChoiceQuestionWireSchema = z
+  .object({
+    type: z.literal("question"),
+    number: z.number().int().positive().nullable(),
+    prompt: NonEmptyTextSchema,
+    responseType: z.literal("multiple_choice"),
+    choices: z.array(NonEmptyTextSchema).min(2).max(8),
+    starter: z.null(),
+    skillTags: SkillTagsSchema,
+  })
+  .strict();
+
+const IngestQuestionWireSchema = z.discriminatedUnion("responseType", [
+  IngestShortTextQuestionWireSchema,
+  IngestMultipleChoiceQuestionWireSchema,
+]);
 
 const IngestWordBankWireSchema = z
   .object({
@@ -432,7 +463,7 @@ const IngestWordBankWireSchema = z
   })
   .strict();
 
-export const IngestWireBlockSchema = z.discriminatedUnion("type", [
+export const IngestWireBlockSchema = z.union([
   IngestHeadingWireSchema,
   IngestPassageWireSchema,
   IngestDirectionsWireSchema,

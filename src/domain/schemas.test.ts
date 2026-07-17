@@ -46,13 +46,20 @@ describe("domain persistence schemas and fixtures", () => {
     const providerProfile = {
       id: alex.id,
       gradeLevel: alex.gradeLevel,
-      accommodations: alex.accommodations,
+      accommodations: alex.accommodations.filter(({ enabled }) => enabled),
     };
 
     expect(ProviderStudentProfileSchema.safeParse(providerProfile).success).toBe(
       true,
     );
     expect(ProviderStudentProfileSchema.safeParse(alex).success).toBe(false);
+    expect(
+      ProviderStudentProfileSchema.safeParse({
+        id: alex.id,
+        gradeLevel: alex.gradeLevel,
+        accommodations: alex.accommodations,
+      }).success,
+    ).toBe(false);
   });
 
   it("ships a valid ten-question food-chain worksheet", () => {
@@ -90,6 +97,18 @@ describe("domain persistence schemas and fixtures", () => {
     expect(
       IngestWireSchema.safeParse({ ...valid, providerCommentary: "surprise" })
         .success,
+    ).toBe(false);
+    expect(
+      IngestWireSchema.safeParse({
+        ...valid,
+        blocks: [{ ...valid.blocks[0], responseType: "multiple_choice", choices: null }],
+      }).success,
+    ).toBe(false);
+    expect(
+      IngestWireSchema.safeParse({
+        ...valid,
+        blocks: [{ ...valid.blocks[0], responseType: "short_text", choices: ["A", "B"] }],
+      }).success,
     ).toBe(false);
   });
 });

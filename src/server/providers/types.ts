@@ -26,10 +26,11 @@ export interface StructuredProvider {
 }
 
 export interface RuntimeInfo {
-  provider: "groq" | "openai" | "codex" | "deterministic";
+  provider: "groq" | "openai" | "codex";
   model: string;
   mode: "live" | "local";
   configured: boolean;
   recordedFixtureAvailable: boolean;
   customWorkflowsEnabled: boolean;
+  configurationError: string | null;
 }
