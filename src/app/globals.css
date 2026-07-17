@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+:root {
+  --paper: #f7f4ed;
+  --surface: #fffdf8;
+  --ink: #14213d;
+  --muted: #5e6a78;
+  --line: #d9d3c7;
+  --teal: #0b6b6f;
+  --teal-dark: #07565a;
+  --teal-soft: #dceeed;
+  --amber: #a75d05;
+  --amber-soft: #fff2d8;
+  --danger: #a53b32;
+  --danger-soft: #fae5e1;
+  --shadow: 0 16px 44px rgb(20 33 61 / 8%);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--paper);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-ui), "Avenir Next", Avenir, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  outline-color: var(--teal);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: var(--teal-soft);
+}
+
+.document-font {
+  font-family: var(--font-document), Charter, Georgia, serif;
+}
