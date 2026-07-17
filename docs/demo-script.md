@@ -1,6 +1,6 @@
 # SamePage demo script — 2:50 target
 
-Target runtime: **2:45–2:55**. Rehearse against a fresh browser with local storage cleared. Use the recorded exact fixture so pacing and output stay deterministic; keep its on-screen label visible and do not describe it as a live model response.
+Target runtime: **2:45–2:55**. Rehearse against a fresh browser with local storage cleared. Trigger the keyless live-provider failure, then explicitly choose the recorded exact fixture so pacing and output stay reliable. Keep its on-screen label visible and do not describe it as a live model response.
 
 ## 0:00–0:18 — The problem
 
@@ -22,9 +22,9 @@ Target runtime: **2:45–2:55**. Rehearse against a fresh browser with local sto
 
 ## 1:02–1:25 — Generate transparently
 
-**Do:** Select **Generate 6 worksheets**. Keep the recorded-fixture disclosure in view.
+**Do:** Select **Generate 6 worksheets**, then select **Use recorded demo results** when the transparent fallback card appears. Keep the recorded-fixture disclosure in view.
 
-**Say:** “For this reliable offline walkthrough, SamePage returns a recorded exact fixture, clearly labeled here. In public live mode, the default provider is Groq running GPT-OSS. Codex with GPT-5.6 is an optional local workflow, not a hidden public provider.”
+**Say:** “This keyless demo asks before loading recorded results. I used Codex to build the closed patch protocol, validator retries, accessible review, and privacy-tested PDFs. GPT-5.6 Terra generated these canonical plans through the same local adapter and checks; public live generation uses Groq GPT-OSS.”
 
 ## 1:25–2:03 — Teacher review is the product
 
@@ -49,6 +49,7 @@ Target runtime: **2:45–2:55**. Rehearse against a fresh browser with local sto
 - Clear site data before every take and close password-manager or browser-extension popovers.
 - Use a 1440×900 or similar viewport and zoom so worksheet text remains readable after upload compression.
 - Turn on captions; pause briefly after each click so state changes are visible.
-- If generation takes longer than rehearsed, trim the wait in editing without concealing the recorded-fixture label.
+- If generation takes longer than rehearsed, trim the wait in editing without concealing the recorded-fixture label or the explicit fallback click.
 - Do not show a real provider key, student name, deployment URL, or video URL.
 - Do not say the app is deployed, the submission is complete, or organizer clarification has been received until those claims are independently true.
+- Keep the Codex/GPT-5.6 sentence in the final cut; the official rules require the video to explain both.

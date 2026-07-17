@@ -8,13 +8,13 @@ Teachers keep the learning objective and own the final decision. SamePage handle
 
 ## Judge path
 
-The deterministic demo is the fastest path through the complete product. It works without an AI-provider key.
+The digest-locked recorded GPT-5.6 demo is the fastest path through the complete product. It works without an AI-provider key and is always disclosed on screen.
 
 1. Start the app and open `http://localhost:3000/class`.
 2. Select **Load demo class**.
 3. Select **Continue to worksheet**, then **Use sample worksheet**.
 4. Select **Parse worksheet**, review the structure, and select **Continue to generate**.
-5. Select **Generate 6 worksheets**. The app labels the recorded fixture so it cannot be mistaken for a live model response.
+5. Select **Generate 6 worksheets**. With no provider key, live generation fails transparently and offers **Use recorded demo results**. Select it explicitly; SamePage never substitutes recorded output on its own.
 6. Select **Review & approve**, inspect the student versions, and select **Approve all ready**.
 7. Select **Download all 6** (or the current **Download approved (n)** action) for the print packet.
 
@@ -36,7 +36,7 @@ SamePage is a Next.js 16 / React 19 application with a deliberately narrow data 
 
 1. **Class setup** stores pseudonymous student profiles in the browser.
 2. **Worksheet intake** parses pasted text or loads the explicit sample fixture into structured blocks.
-3. **Adaptation** sends the minimum generation request to the selected server-side provider, or uses the recorded fixture when that path is chosen.
+3. **Adaptation** sends the minimum generation request to the selected server-side provider, or uses the exact recorded fixture only after an explicit fallback choice.
 4. **Teacher review** keeps provenance, issues, and approval state in the application UI.
 5. **PDF export** creates files in the browser. The print-data adapter allow-lists only the pseudonym, title, and worksheet content before rendering.
 
@@ -49,10 +49,16 @@ The three execution paths have intentionally different jobs:
 | Path | Role | Public production use |
 | --- | --- | --- |
 | Groq `openai/gpt-oss-120b` | Default live adaptation provider | Yes, when `GROQ_API_KEY` is configured |
-| Recorded exact fixture | Deterministic judging and offline fallback; returned verbatim rather than model-generated at runtime | Yes, when enabled, and visibly labeled |
-| Codex CLI with GPT-5.6 | Optional local experimentation and implementation support | No; it is not exposed as a public hosted provider |
+| Recorded GPT-5.6 exact fixture | Explicit fallback after a live-provider failure; accepted only for the canonical worksheet, anonymous profiles, schema, and plan digests | Yes, when enabled, and visibly labeled |
+| Codex CLI with GPT-5.6 Terra | Optional local evaluation through the same strict patch schema and validators | No; it is intentionally local-only |
 
-Codex assisted with repository implementation and verification. GPT-5.6 is an optional local Codex workflow, while Groq-hosted GPT-OSS is the public live-generation default. A configured OpenAI development provider may be supported by the server, but it is not the default public path.
+### How Codex and GPT-5.6 were used
+
+Codex was the primary implementation environment for turning the product spec into the domain schemas, closed patch engine, validator-driven retries, accessible teacher workflow, privacy-filtered PDF exporter, and automated acceptance suite. It also ran independent architecture, rules, and demo-readiness reviews. The owner kept the key product decisions explicit: Calm Classroom plus Paper & Ink, Groq as the public live provider, no real student records, teacher approval before export, and no silent fixture fallback.
+
+GPT-5.6 Terra was used through the local Codex CLI adapter—not as a decorative chat step. It generated the five content-bearing canonical plans in [`recorded-gpt56-plans.ts`](src/domain/recorded-gpt56-plans.ts); Alex's enlarged-only result intentionally bypasses every model. Each plan went through the same strict wire schema, closed patch authorization, code-derived audit trail, readability checks, and accommodation validators used by the app. Failed first attempts were repaired from compact validator codes, and only accepted plans were recorded.
+
+The public live runtime remains Groq-hosted GPT-OSS by owner decision. The keyless judge path is therefore labeled **Recorded GPT-5.6 demo fixture** and is never presented as a live response. Reproduce the local integration with `npm run smoke:codex`; regenerate candidate fixture output with `npm run record:codex` and `CODEX_STUDENT_IDS=student-maya` (or another canonical ID). The recording command prints reviewed candidates and never overwrites the checked-in fixture automatically.
 
 Provider keys are server-only. Do not prefix them with `NEXT_PUBLIC_`.
 
@@ -60,7 +66,7 @@ Provider keys are server-only. Do not prefix them with `NEXT_PUBLIC_`.
 
 - Use pseudonyms or classroom-safe identifiers, never legal names.
 - Generated content is a draft until a teacher reviews and approves it.
-- Printed files exclude accommodation names, issues, approval state, timestamps, modification history, audit data, and provider/model details.
+- Visible worksheet content excludes accommodation names, issues, approval state, workflow timestamps, modification history, audit data, and provider/model details.
 - Live generation necessarily sends the worksheet and selected support context to the configured provider. Consult your school or district policy before using real student information.
 - Browser storage is convenient prototype persistence, not an institutional student-record system.
 - If Redis-backed abuse controls are enabled, operational rate-limit data is separate from worksheet content.
@@ -77,7 +83,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-The recorded demo works with the empty values from `.env.example`. For live generation, set:
+The explicit recorded-fixture demo works with the empty values from `.env.example`. For live generation, set:
 
 ```dotenv
 AI_PROVIDER=groq
@@ -97,7 +103,13 @@ npm run build
 npm run test:e2e
 ```
 
-The first four commands match CI. End-to-end tests launch the app and exercise the clean-storage recorded-demo path; Playwright browser binaries must be installed locally with `npx playwright install chromium` before running them.
+The first four commands match CI. End-to-end tests launch the app and exercise the clean-storage, explicitly chosen recorded-demo path; Playwright browser binaries must be installed locally with `npx playwright install chromium` before running them.
+
+The browser suite also downloads and parses real individual and merged PDFs, checks roster-order page starts, confirms Alex's enlarged pagination and exact-content invariant, scans student-facing text for prohibited audit/provider language, and runs axe on the primary class and review surfaces. The opt-in authenticated GPT-5.6 contract check is separate:
+
+```bash
+AI_PROVIDER=codex npm run smoke:codex
+```
 
 ## Deployment
 
@@ -112,14 +124,17 @@ No production deployment is claimed yet. Add a verified deployment URL to the [s
 - Pseudonymous local browser data does not sync across devices or teachers.
 - Pasted-text parsing cannot preserve every visual feature of an original document.
 - The prototype does not provide accounts, school tenancy, collaborative review, or production-grade record retention.
-- PDF pagination is designed for classroom readability, but unusually long prompts may continue to another page.
-- Deployment, submission clarification, and the final video remain outstanding until explicitly checked off.
+- PDF pagination is designed for classroom readability; unusually long prompts may continue on another page instead of being clipped.
+- Deployment, the primary Codex `/feedback` identifier, organizer clarification, and the final video remain outstanding until explicitly checked off.
 
 ## Submission and project docs
 
 - [Submission checklist](docs/submission-checklist.md)
 - [2:50 demo script](docs/demo-script.md)
+- [Organizer clarification draft](docs/organizer-clarification.md)
+- [Official Build Week rules](https://openai.devpost.com/rules)
+- [Official Build Week FAQ](https://openai.devpost.com/details/faqs)
 
 ## License
 
-Licensed under the [Apache License 2.0](LICENSE).
+Licensed under the [Apache License 2.0](LICENSE). Bundled font notices are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
