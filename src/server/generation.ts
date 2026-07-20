@@ -15,6 +15,7 @@ import { buildDeterministicPatchPlan } from "@/server/deterministic";
 import { assertRecordedFixtureInput, getRecordedFixturePlan } from "@/server/recorded-fixture";
 import {
   createStructuredProvider,
+  getRuntimeInfo,
   normalizeProviderError,
   ProviderError,
   type StructuredProvider,
@@ -115,7 +116,7 @@ async function requestWithOneTransportRetry(input: {
   } catch (error) {
     const normalized = normalizeProviderError(error);
     if (!new Set(["rate_limited", "unavailable", "timeout"]).has(normalized.code)) throw normalized;
-    const delay = Math.min(normalized.retryAfterMs ?? 650, 5_000);
+    const delay = normalized.retryAfterMs ?? 650;
     if (Date.now() + delay + 1_000 >= input.deadlineAt) throw normalized;
     await wait(delay);
     return withinDeadline(requestBatchPlans({
@@ -151,7 +152,10 @@ export async function generateAdaptations(input: {
   const completed = new Map<string, AdaptedWorksheet>();
   const provider = input.mode === "live" ? createStructuredProvider() : null;
   if (input.mode === "live" && !provider) {
-    throw new ProviderError("not_configured", "The live AI provider is not configured.");
+    throw new ProviderError(
+      "not_configured",
+      getRuntimeInfo().configurationError ?? "The live AI provider is not configured.",
+    );
   }
   const layoutOnly = input.students.filter(isEnlargedOnly);
   const contentProfiles = input.students.filter((student) => !isEnlargedOnly(student));
@@ -210,11 +214,14 @@ export async function generateAdaptations(input: {
 
   for (let semanticAttempt = 0; semanticAttempt <= 2 && remaining.length > 0; semanticAttempt += 1) {
     for (const profile of remaining) {
+      const repairCodes = feedback?.[profile.id]?.map(({ code }) => code).join(", ");
       input.emit({
         type: "status",
         studentId: profile.id,
         status: semanticAttempt === 0 ? "generating" : "retrying",
-        message: semanticAttempt === 0 ? "Planning selected supports" : `Repairing validation issues · attempt ${semanticAttempt + 1}`,
+        message: semanticAttempt === 0
+          ? "Planning selected supports"
+          : `Repairing ${repairCodes || "validation issues"} · attempt ${semanticAttempt + 1}`,
       });
     }
 

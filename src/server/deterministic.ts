@@ -60,7 +60,7 @@ function chunks(text: string, maximum: number): string[] {
   return output;
 }
 
-function chooseQuestions(questions: QuestionBlock[], target: number) {
+export function chooseQuestionsForSkillCoverage(questions: QuestionBlock[], target: number) {
   if (target >= questions.length) return new Set(questions.map((question) => question.id));
   const uncovered = new Set(questions.flatMap((question) => question.skillTags));
   const selected = new Set<string>();
@@ -128,7 +128,7 @@ export function buildDeterministicPatchPlan(
   const reducedAccommodation = enabled(student, "reduced_items");
   const keptQuestionIds =
     reducedAccommodation?.id === "reduced_items"
-      ? chooseQuestions(
+      ? chooseQuestionsForSkillCoverage(
           questions,
           reducedAccommodation.params.targetItemCount ??
             Math.max(1, Math.ceil(questions.length * 0.6)),

@@ -9,18 +9,27 @@ export * from "./types";
 export function getRuntimeInfo(): RuntimeInfo {
   const requested = process.env.AI_PROVIDER || "groq";
   const recordedFixtureAvailable = process.env.RECORDED_FIXTURE_ENABLED !== "false";
-  const customWorkflowsEnabled = process.env.CUSTOM_WORKFLOWS_ENABLED !== "false";
+  const customWorkflowsRequested = process.env.CUSTOM_WORKFLOWS_ENABLED !== "false";
   const liveAiEnabled = process.env.LIVE_AI_ENABLED !== "false";
+  const productionAbuseControlsReady = process.env.NODE_ENV !== "production" || Boolean(
+    process.env.UPSTASH_REDIS_REST_URL &&
+    process.env.UPSTASH_REDIS_REST_TOKEN &&
+    process.env.RATE_LIMIT_HMAC_SECRET,
+  );
+  const customWorkflowsEnabled = customWorkflowsRequested && productionAbuseControlsReady;
+  const protectionError = productionAbuseControlsReady
+    ? null
+    : "Upstash Redis and RATE_LIMIT_HMAC_SECRET are required for public live and custom workflows.";
 
   if (requested === "codex") {
     return {
       provider: "codex",
       model: process.env.CODEX_MODEL || "gpt-5.6-terra",
       mode: "local",
-      configured: liveAiEnabled && !process.env.VERCEL && process.env.NODE_ENV !== "production",
+      configured: liveAiEnabled && productionAbuseControlsReady && !process.env.VERCEL && process.env.NODE_ENV !== "production",
       recordedFixtureAvailable,
       customWorkflowsEnabled,
-      configurationError: !liveAiEnabled ? "Live AI is paused." : process.env.VERCEL || process.env.NODE_ENV === "production" ? "Codex CLI is local-only." : null,
+      configurationError: !liveAiEnabled ? "Live AI is paused." : process.env.VERCEL || process.env.NODE_ENV === "production" ? "Codex CLI is local-only." : protectionError,
     };
   }
   if (requested === "openai") {
@@ -28,10 +37,10 @@ export function getRuntimeInfo(): RuntimeInfo {
       provider: "openai",
       model: process.env.OPENAI_MODEL || "gpt-5.6",
       mode: "live",
-      configured: liveAiEnabled && Boolean(process.env.OPENAI_API_KEY),
+      configured: liveAiEnabled && productionAbuseControlsReady && Boolean(process.env.OPENAI_API_KEY),
       recordedFixtureAvailable,
       customWorkflowsEnabled,
-      configurationError: !liveAiEnabled ? "Live AI is paused." : process.env.OPENAI_API_KEY ? null : "OPENAI_API_KEY is not configured.",
+      configurationError: !liveAiEnabled ? "Live AI is paused." : !process.env.OPENAI_API_KEY ? "OPENAI_API_KEY is not configured." : protectionError,
     };
   }
   if (requested === "groq") {
@@ -39,10 +48,10 @@ export function getRuntimeInfo(): RuntimeInfo {
       provider: "groq",
       model: process.env.GROQ_MODEL || "openai/gpt-oss-120b",
       mode: "live",
-      configured: liveAiEnabled && Boolean(process.env.GROQ_API_KEY),
+      configured: liveAiEnabled && productionAbuseControlsReady && Boolean(process.env.GROQ_API_KEY),
       recordedFixtureAvailable,
       customWorkflowsEnabled,
-      configurationError: !liveAiEnabled ? "Live AI is paused." : process.env.GROQ_API_KEY ? null : "GROQ_API_KEY is not configured.",
+      configurationError: !liveAiEnabled ? "Live AI is paused." : !process.env.GROQ_API_KEY ? "GROQ_API_KEY is not configured." : protectionError,
     };
   }
   return {

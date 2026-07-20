@@ -75,7 +75,7 @@ SamePage does not claim FERPA, COPPA, HIPAA, accessibility, or district-policy c
 
 ## Local setup
 
-Requirements: Node.js 22 or newer and npm.
+Requirements: Node.js 22 LTS and npm. The repository includes `.nvmrc`; with nvm installed, run `nvm use` first. Node 26 currently surfaces an upstream `@react-pdf/image` `url.parse()` deprecation warning during development, but that warning is unrelated to AI requests.
 
 ```bash
 npm ci
@@ -92,6 +92,24 @@ GROQ_MODEL=openai/gpt-oss-120b
 ```
 
 Optional abuse controls use `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, and `RATE_LIMIT_HMAC_SECRET`. Review every boolean safety switch in `.env.example` before deployment; do not silently enable custom workflows in an untrusted public environment.
+
+### What the Redis variables do
+
+Redis is not the application database. SamePage stores the roster and worksheet locally in the teacher's browser, and it never writes worksheet or student content to Redis. The optional Upstash database stores only short-lived counters such as “this browser used today's custom workflow” and the public live-request ceiling.
+
+- **Local development:** leave all three Redis/HMAC values blank. Live Groq calls are allowed locally when `GROQ_API_KEY` is set.
+- **Public production:** create an Upstash Redis database, copy its REST URL and REST token into the first two values, then generate `RATE_LIMIT_HMAC_SECRET` with `openssl rand -hex 32`.
+- **Fail-closed behavior:** when production abuse controls are missing or unavailable, custom/live spending is blocked while the exact recorded sample remains usable.
+
+To verify the configured Groq key and the complete strict-schema/validator contract with synthetic data:
+
+```bash
+npm run smoke:groq
+```
+
+The smoke test defaults to Priya's reduced-item profile. Use `GROQ_SMOKE_ALL=1 npm run smoke:groq` for all six, or set `GROQ_SMOKE_STUDENT_IDS` to a comma-separated set of canonical IDs for a focused check.
+
+If the header still says live generation is unavailable, stop and restart `npm run dev` after editing `.env.local`. Confirm that `LIVE_AI_ENABLED=true`, `AI_PROVIDER=groq`, and `GROQ_API_KEY` is non-empty. Redis values are not required by the development server. The runtime badge tooltip reports the specific missing setting without exposing credentials.
 
 ## Verification
 

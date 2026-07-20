@@ -5,7 +5,7 @@ import { DEMO_STUDENTS, FOOD_CHAIN_WORKSHEET } from "@/domain/fixtures";
 import type { PatchPlan, ProviderStudentProfile, Worksheet } from "@/domain/types";
 import { strictJsonSchema } from "@/server/json-schema";
 
-const RECORDED_SCHEMA_DIGEST = "c518984e8557e2694d2db60ba394431567ce4cb93fe1a84394ee570ac95c37d0";
+const RECORDED_SCHEMA_DIGEST = "9e5b5beb153850fdfffebc6686ffeaa94b16e4273da315a92c6d3be955ac0625";
 
 const RECORDED_PLAN_DIGESTS: Record<string, string> = {
   "student-maya": "77178645a990e22c559727bf310e06fce532cfe59ca789b0b6995069d58208bd",

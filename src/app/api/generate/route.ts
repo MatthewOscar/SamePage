@@ -130,7 +130,13 @@ export async function POST(request: NextRequest) {
               process.env.RECORDED_FIXTURE_ENABLED !== "false" &&
               isProviderAvailabilityError(error)
             ) {
-              emit({ type: "fallback_available", reason: "Live AI is unavailable. You can explicitly use the transparent sample fallback." });
+              const reason = error instanceof Error
+                ? error.message
+                : "Live AI is unavailable.";
+              emit({
+                type: "fallback_available",
+                reason: `${reason} You can explicitly use the transparent sample fallback.`,
+              });
             }
             input.students.filter((student) => !succeededIds.has(student.id)).forEach((student) => {
               emit({ type: "error", studentId: student.id, message });

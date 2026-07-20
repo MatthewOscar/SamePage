@@ -144,12 +144,14 @@ type RuntimePayload = {
   mode?: string;
   runtime?: string;
   recordedFixtureAvailable?: boolean;
+  configurationError?: string | null;
 };
 
 function RuntimeBadge() {
-  const [runtime, setRuntime] = useState<{ label: string; configured: boolean | null }>({
+  const [runtime, setRuntime] = useState<{ label: string; configured: boolean | null; detail: string | null }>({
     label: "Checking runtime…",
     configured: null,
+    detail: null,
   });
 
   useEffect(() => {
@@ -176,18 +178,18 @@ function RuntimeBadge() {
                   ? "Recorded demo ready · live key missing"
                   : "Live AI is not configured"
         );
-        setRuntime({ label, configured });
+        setRuntime({ label, configured, detail: payload.configurationError ?? null });
       })
       .catch((error: unknown) => {
         if (error instanceof DOMException && error.name === "AbortError") return;
-        setRuntime({ label: "Demo engine · runtime offline", configured: false });
+        setRuntime({ label: "Demo engine · runtime offline", configured: false, detail: "Runtime status could not be loaded." });
       });
     return () => controller.abort();
   }, []);
 
   return (
     <span
-      title={runtime.configured === null ? "Checking generation configuration" : runtime.configured ? "Generation runtime is configured" : "Generation runtime is not configured"}
+      title={runtime.configured === null ? "Checking generation configuration" : runtime.detail ?? (runtime.configured ? "Generation runtime is configured" : "Generation runtime is not configured")}
       className={cn(
         "flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-semibold",
         runtime.configured ? "border-[#b9d3c9] bg-[#edf6f1] text-[#225b48]" : "border-[var(--line)] bg-white/70 text-[var(--muted)]",

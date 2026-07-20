@@ -16,6 +16,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "smoke:groq": "node --env-file=.env.local --import tsx scripts/groq-smoke.ts",
     "smoke:codex": "tsx scripts/codex-smoke.ts",
     "record:codex": "tsx scripts/codex-record.ts",
     "check": "npm run lint && npm run typecheck && npm run test && npm run build"

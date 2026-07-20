@@ -35,7 +35,21 @@ export class GroqProvider implements StructuredProvider {
         },
       });
 
-      const content = completion.choices[0]?.message?.content;
+      const choice = completion.choices[0];
+      if (choice?.finish_reason === "length") {
+        throw new ProviderError(
+          "incomplete",
+          "The live AI provider reached its structured-output limit.",
+        );
+      }
+      if (choice && choice.finish_reason !== "stop") {
+        throw new ProviderError(
+          "incomplete",
+          "The live AI provider did not finish its structured output.",
+        );
+      }
+
+      const content = choice?.message?.content;
       if (!content) throw new ProviderError("incomplete", "Groq returned no structured output.");
 
       return {
